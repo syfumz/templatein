@@ -1,0 +1,6 @@
+{
+  "name": "Templatein",
+  "description": "Buat video vertikal 9:16 jedag-jedug dan estetik dari template langsung di browser tanpa unggah foto ke server.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
