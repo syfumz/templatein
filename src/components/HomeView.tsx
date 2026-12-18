@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FileCode2, FolderDown, Music2, Search, X } from 'lucide-react';
+import { AlertCircle, FolderDown, Link2, Loader2, Music2, Search, X } from 'lucide-react';
 import { APP_CONFIG } from '../config';
 import { TimelineAudioController, synthesizeBeatAudioBuffer } from '../engine/audioEngine';
 import type { TemplateCategory, VideoTemplate } from '../types/template';
+import { importTemplateFromLink } from '../utils/linkImporter';
 import { TemplateCard } from './TemplateCard';
 
 type FilterTab = 'Semua' | TemplateCategory;
@@ -12,6 +13,7 @@ const FILTER_TABS: FilterTab[] = ['Semua', 'Jedag-Jedug', 'Estetik', 'Import Say
 interface HomeViewProps {
   templates: VideoTemplate[];
   onSelectTemplate: (template: VideoTemplate) => void;
+  onImportFromLinkSuccess: (template: VideoTemplate) => void;
   onOpenImport: () => void;
   onDeleteImported: (id: string) => void;
 }
@@ -19,12 +21,16 @@ interface HomeViewProps {
 export function HomeView({
   templates,
   onSelectTemplate,
+  onImportFromLinkSuccess,
   onOpenImport,
   onDeleteImported,
 }: HomeViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeTab, setActiveTab] = useState<FilterTab>('Semua');
   const [previewingId, setPreviewingId] = useState<string | null>(null);
+  const [linkUrl, setLinkUrl] = useState('');
+  const [isImportingLink, setIsImportingLink] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
   const audioRef = useRef<TimelineAudioController | null>(null);
 
   useEffect(() => {
@@ -35,6 +41,29 @@ export function HomeView({
       }
     };
   }, []);
+
+  const handleSubmitLink = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (isImportingLink) return;
+
+    setLinkError(null);
+    setIsImportingLink(true);
+    try {
+      const { summary } = await importTemplateFromLink(linkUrl);
+      setLinkUrl('');
+      audioRef.current?.pause();
+      setPreviewingId(null);
+      onImportFromLinkSuccess(summary.template);
+    } catch (err) {
+      setLinkError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal mengambil template dari link. Silakan coba lagi.'
+      );
+    } finally {
+      setIsImportingLink(false);
+    }
+  };
 
   const handleToggleCardAudio = async (template: VideoTemplate) => {
     if (previewingId === template.id) {
@@ -107,23 +136,86 @@ export function HomeView({
 
       <main className="px-4 pt-6">
         {/* Compact Hero */}
-        <section className="mb-7 text-center">
-          <h1 className="mx-auto max-w-[340px] text-[28px] font-extrabold leading-[1.15] tracking-tight text-[#F5F5F5] [text-wrap:balance]">
+        <section className="mb-7">
+          <h1 className="mx-auto max-w-[340px] text-center text-[28px] font-extrabold leading-[1.15] tracking-tight text-[#F5F5F5] [text-wrap:balance]">
             Pake <span className="text-[#D4FF38]">template viral</span> dengan fotomu sendiri
           </h1>
 
-          <div className="mt-5 rounded-2xl border border-white/[0.08] bg-[#141414] p-4">
-            <button
-              type="button"
-              onClick={onOpenImport}
-              className="flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D4FF38] px-5 text-sm font-bold text-[#0A0A0A] transition-transform active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          <div className="mt-5">
+            <p className="mb-2 text-xs font-bold text-[#F5F5F5]">Bikin template dari link</p>
+            <form
+              onSubmit={handleSubmitLink}
+              className="rounded-2xl border border-white/[0.08] bg-[#141414] p-3.5"
             >
-              <FileCode2 className="h-4 w-4" aria-hidden="true" />
-              <span>Import Template</span>
-            </button>
+              <div className="relative">
+                <Link2
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9CA3AF]"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  inputMode="url"
+                  value={linkUrl}
+                  onChange={(e) => {
+                    setLinkUrl(e.target.value);
+                    if (linkError) setLinkError(null);
+                  }}
+                  disabled={isImportingLink}
+                  placeholder="Tempel link video atau template..."
+                  aria-label="Tempel link video atau template"
+                  className="h-12 w-full rounded-xl border border-white/[0.08] bg-[#0A0A0A] pl-10 pr-9 text-sm text-[#F5F5F5] placeholder-[#9CA3AF] focus:border-[#D4FF38] focus:outline-none disabled:opacity-60"
+                />
+                {linkUrl && !isImportingLink && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLinkUrl('');
+                      setLinkError(null);
+                    }}
+                    aria-label="Hapus link"
+                    className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-[#9CA3AF] hover:text-[#F5F5F5]"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
 
-            <p className="mt-3 text-xs leading-relaxed text-[#9CA3AF]">
-              Mendukung upload atau tempel teks preset <span className="text-[#F5F5F5]">.xml Alight Motion</span> &amp; file <span className="text-[#F5F5F5]">.json template</span> internal (tanpa scraping otomatis link CapCut).
+              <button
+                type="submit"
+                disabled={isImportingLink}
+                className="mt-3 flex h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-[#D4FF38] px-5 text-sm font-bold text-[#0A0A0A] transition-transform active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                {isImportingLink && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                )}
+                <span>{isImportingLink ? 'Mengambil template...' : 'Buat Template'}</span>
+              </button>
+
+              {linkError && (
+                <div
+                  role="alert"
+                  className="mt-3 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-xs leading-relaxed text-red-200"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" aria-hidden="true" />
+                  <span>{linkError}</span>
+                </div>
+              )}
+
+              <div className="mt-3 text-center">
+                <button
+                  type="button"
+                  onClick={onOpenImport}
+                  className="inline-flex min-h-[36px] cursor-pointer items-center justify-center px-2 text-xs font-medium text-[#D4FF38] underline decoration-[#D4FF38]/50 underline-offset-4 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4FF38]"
+                >
+                  atau upload file .xml / .json manual
+                </button>
+              </div>
+            </form>
+
+            <p className="mt-2.5 text-center text-xs leading-relaxed text-[#9CA3AF]">
+              Mendukung <span className="text-[#F5F5F5]">Alight Motion share link</span>, link direct{' '}
+              <span className="text-[#F5F5F5]">XML/JSON</span>, atau link{' '}
+              <span className="text-[#F5F5F5]">TikTok &amp; YouTube</span> yang memuat link template.
             </p>
           </div>
         </section>

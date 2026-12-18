@@ -56,6 +56,7 @@ export default function App() {
           <HomeView
             templates={allTemplates}
             onSelectTemplate={(tpl) => setActiveTemplate(tpl)}
+            onImportFromLinkSuccess={handleImportComplete}
             onOpenImport={() => setShowImportModal(true)}
             onDeleteImported={handleDeleteImported}
           />
